@@ -1,20 +1,107 @@
-# Clúster HPC: Manual de Usuario (Slurm)
+# Clúster HPC: Manual de Usuario
 
 Para garantizar la equidad en la asignación de recursos y proteger la estabilidad de los servidores, **todo el procesamiento computacional intensivo debe ser canalizado a través del gestor de colas Slurm**.
 
 ---
 
 ## Tabla de Contenidos
-1. [Arquitectura y reglas de uso](#1-arquitectura-y-reglas-de-uso)
-2. [Comandos básicos](#2-comandos-básicos)
-3. [Ejecución en GPU (Ejemplo en PyCUDA)](#3-ejecución-en-gpu-ejemplo-en-pycuda)
-4. [Ejecución en GPU (Ejemplo en CUDA C/C++)](#4-ejecución-en-gpu-ejemplo-en-cuda-cc)
-5. [Ubicación de los resultados](#5-ubicación-de-los-resultados)
-6. [Preguntas Frecuentes (FAQ)](#6-preguntas-frecuentes-faq)
+1. [Acceso al servidor (SSH)](#1-acceso-al-servidor-ssh)
+2. [Configuración inicial (Tu entorno local)](#2-configuración-inicial-tu-entorno-local)
+3. [Arquitectura y reglas de uso](#3-arquitectura-y-reglas-de-uso)
+4. [Comandos básicos](#4-comandos-básicos)
+5. [Ejecución en GPU (Ejemplo en PyCUDA)](#5-ejecución-en-gpu-ejemplo-en-pycuda)
+6. [Ejecución en GPU (Ejemplo en CUDA C/C++)](#6-ejecución-en-gpu-ejemplo-en-cuda-cc)
+7. [Ubicación de los resultados](#7-ubicación-de-los-resultados)
+8. [Preguntas Frecuentes (FAQ)](#8-preguntas-frecuentes-faq)
 
 ---
 
-## 1. Arquitectura y reglas de uso
+## 1. Acceso al servidor (SSH)
+
+Para trabajar en el clúster, debes conectarte al nodo maestro a través del protocolo SSH.
+
+### Desde Linux o macOS
+
+Abre tu terminal y ejecuta:
+
+```bash
+ssh tu_usuario@direccion_ip_del_servidor
+```
+Por ejemplo:
+```bash
+ssh user_tele_cp_01@148.247.210.68
+```
+**Nota:**  
+148.247.210.68 Es la IP del servidor que contiene la tarjeta gráfica.
+
+
+
+### Desde Windows
+
+- **PowerShell o CMD**:  
+  Los sistemas Windows 10 y 11 ya incluyen SSH de forma nativa.  
+  Escribe el mismo comando que en Linux:
+
+  ```bash
+  ssh tu_usuario@direccion_ip_del_servidor
+  ```
+
+- **PuTTY**:  
+  Si prefieres una herramienta clásica con interfaz gráfica:
+  - Descarga PuTTY
+  - Ingresa la IP del servidor en "Host Name"
+  - Asegúrate de usar el Puerto 22
+  - Haz clic en "Open"
+
+---
+
+## 2. Configuración inicial (Tu entorno local)
+
+El servidor utiliza **CentOS 7**.  
+Debido a que es un sistema compartido y no posees permisos de superusuario (root), **todas las instalaciones deben realizarse de forma local en tu carpeta personal**.
+
+Esto garantiza que:
+
+- No haya conflictos entre librerías de distintos usuarios  
+- Cada quien tenga las versiones que necesite  
+
+
+
+### Paso 1: Ejecutar el script de configuración automatizada
+
+Se preparó un script llamado `run.sh` en tu carpeta personal.  
+Este script realizará automáticamente lo siguiente:
+
+1. Instalará **Anaconda** (gestor de entornos y paquetes).
+2. Instalará python 3.10.
+2. Configurará **Mamba** (motor más rápido que Conda para instalar librerías).
+3. Instalará y parchará **PyCUDA** para que reconozca correctamente la GPU Tesla del nodo `cinv01`.
+
+Para ejecutarlo:
+
+```bash
+./run.sh nombre_de_tu_entorno
+```
+
+**Nota:**  
+Si no especificas un nombre (solo ejecutas `./run.sh`), el sistema creará uno por defecto llamado `computoParalelo`.
+
+---
+
+### Paso 2: Validación del entorno
+
+Una vez finalizado el script, tu terminal se reiniciará automáticamente para reflejar los cambios.
+
+Para verificar que la GPU es accesible desde tu cuenta:
+
+```bash
+conda activate nombre_de_tu_entorno
+python vector_math.py
+```
+
+Si ves el mensaje: `Calculo en GPU terminado` junto con resultados numéricos, entonces tu configuración ha sido exitosa.
+
+## 3. Arquitectura y reglas de uso
 
 El clúster se encuentra estructurado en dos particiones (colas) lógicas, diseñadas para procesar diferentes tipos de cargas de trabajo. Es fundamental seleccionar la partición adecuada para las características de cada experimento:
 
@@ -30,7 +117,7 @@ El clúster se encuentra estructurado en dos particiones (colas) lógicas, dise�
 
 ---
 
-## 2. Comandos básicos
+## 4. Comandos básicos
 
 Comandos fundamentales para la interacción diaria con el gestor de colas desde la terminal:
 
@@ -42,11 +129,11 @@ Comandos fundamentales para la interacción diaria con el gestor de colas desde 
 
 ---
 
-## 3. Ejecución en GPU (Ejemplo en PyCUDA)
+## 5. Ejecución en GPU (Ejemplo en PyCUDA)
 
 Procedimiento para enviar un código que requiere aceleración por hardware (CUDA).
 
-### 3.1. Código Fuente (`vector_math.py`)
+### 5.1. Código Fuente (`vector_math.py`)
 ```python
 import pycuda.autoinit
 import pycuda.driver as drv
@@ -73,7 +160,7 @@ print("Primeros 5 resultados:", dest[:5])
 print("Calculo en GPU terminado.")
 ```
 
-### 3.2. Script de Envío (`lanzar_pycuda.sh`)
+### 5.2. Script de Envío (`lanzar_pycuda.sh`)
 Es **obligatorio** declarar la partición de GPU y solicitar explícitamente el recurso de hardware (`--gres=gpu:1`).
 
 ```bash
@@ -103,14 +190,14 @@ python vector_math.py
 echo "Trabajo finalizado a las: $(date)"
 ```
 
-### 3.3. Envío a la cola
+### 5.3. Envío a la cola
 ```bash
 sbatch lanzar_pycuda.sh
 ```
 
 ---
 
-### 4. Ejecución en GPU (Ejemplo en CUDA C/C++)
+### 6. Ejecución en GPU (Ejemplo en CUDA C/C++)
 
 El procedimiento para enviar programas escritos nativamente en C/C++ para la tarjeta gráfica es idéntico en cuanto a las directivas de Slurm. La diferencia principal radica en la necesidad de compilar el código previamente utilizando el compilador de NVIDIA (`nvcc`).
 
@@ -179,7 +266,7 @@ sbatch lanzar_cuda_c.sh
 ```
 ---
 
-## 5. Ubicación de los resultados
+## 7. Ubicación de los resultados
 
 Una vez finalizada la ejecución de un trabajo en el clúster, los resultados estarán disponibles en el mismo directorio (carpeta) desde el cual se ejecutó el comando `sbatch`. 
 
@@ -188,7 +275,7 @@ Una vez finalizada la ejecución de un trabajo en el clúster, los resultados es
 
 ---
 
-## 6. Preguntas Frecuentes (FAQ)
+## 8. Preguntas Frecuentes (FAQ)
 
 **P: Un trabajo enviado a la partición GPU muestra el estado `PD (PartitionDown)` en `squeue`. ¿Hay un error?**
 > **R:** No, es el comportamiento esperado. Este estado confirma que el trabajo fue enviado fuera del horario de operación nocturno. El sistema ha reservado el lugar en la fila y lo procesará de manera automática a las 20:00 hrs.
